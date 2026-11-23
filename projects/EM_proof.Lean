@@ -35,7 +35,7 @@ noncomputable def marginal (joint : Θ → PMF (E × Y)) (θ : Θ) (y : Y) : ℝ
 noncomputable def posterior (joint : Θ → PMF (E × Y)) (θ : Θ) (x : E) (y : Y) : ℝ≥0∞ :=
   joint θ (x, y) / marginal joint θ y
 
-#check posterior (joint : Θ → PMF (E × Y))
+#check Finset.sum_pos_iff
 
 /- If joint is nowhere negative, the marginal is also nowhere negative-/
 theorem pos_marginal (joint : Θ → PMF (E × Y))
@@ -76,7 +76,7 @@ noncomputable def Q (θ θ_t : Θ) (y : Y) : ℝ :=
   ∑ x : E,
   (posterior joint θ_t x y).toReal * Real.log (joint θ (x, y)).toReal
 
-
+#check ne_of_gt
 
 -- Q-FUNCTION AND EM SEQUENCE DEFINITIONS
 

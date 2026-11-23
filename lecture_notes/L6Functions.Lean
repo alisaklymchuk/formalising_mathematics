@@ -212,6 +212,7 @@ example : s ∩ t ⊆ s := by
   rcases h with ⟨ains, aint⟩
   exact ains
 
+
 example : s ⊆ t → s ⊆ u → s ⊆ t ∩ u :=
   fun st su _ as => ⟨st as, su as⟩
 
@@ -226,7 +227,10 @@ example : s ⊆ t → s ⊆ u → s ⊆ t ∩ u := by
 
 
 example : t ⊆ s → u ⊆ s → t ∪ u ⊆ s := by
-  sorry
+  --intro hts hus a ha
+  --rcases ha with hat | hau
+  exact fun hts hus a atu => \
+
 
 example : s ⊆ t → u ⊆ v → s ∪ u ⊆ t ∪ v := by
   sorry
@@ -417,7 +421,23 @@ example : g ∘ f ⁻¹' u = f ⁻¹' (g ⁻¹' u) := by
 example : g ∘ f '' s = g '' (f '' s) := by
   ext b
   constructor
-  intro hb
+  · intro hb
+    rcases hb with ⟨a, ha, hcomp⟩
+    use f a
+    constructor
+    · use a
+    · exact hcomp
+  · intro hb
+    rcases hb with ⟨a, ha, hg⟩
+    rw [← hg]
+    rcases ha with ⟨a2, ha2, hf⟩
+    use a2
+    constructor
+    · exact ha2
+    · rw [Function.comp_apply, hf]
+
+
+
 
 
 
@@ -436,3 +456,6 @@ variable {x y : Type*}
 
 example (x y : ℝ) (h : x < y) : - y < - x := by
   linarith
+
+example {α : Type*} (s t : Set α) (h : s ⊆ t) : tᶜ ⊆ sᶜ :=
+  fun _ hatc has ↦ hatc (h has)

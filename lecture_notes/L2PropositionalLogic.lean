@@ -265,6 +265,11 @@ example : P ∧ Q → Q ∧ P := by
   · exact hQ
   · exact hP
 
+example : P ∧ Q → P ∨ Q := by
+  intro hPorQ
+  rcases
+
+
 
 /-- `∧` is transitive. -/
 example : P ∧ Q → Q ∧ R → P ∧ R := by
