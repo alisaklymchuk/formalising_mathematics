@@ -33,6 +33,10 @@ noncomputable def TargetDensity.π
 
 #print MeasureTheory.IsProbabilityMeasure
 #check withDensity_apply
+#check mul_div_cancel_left
+#check ENNReal.mul_div_cancel_right
+
+#find ?a ≠ 0 → ?a * ?b / ?a = ?b
 
 -- now we prove that π is a probability measure
 theorem TargetDensity.π_prob_measure (PD : TargetDensity X μ) :
@@ -51,11 +55,53 @@ structure ProposalDensity (X : Type*) [MeasurableSpace X]
 
 structure MetropolisHastings (X : Type*) [MeasurableSpace X]
     (μ : Measure X) where
-    target : TargetDensity X μ
-    proposal : ProposalDensity X μ
+    p : TargetDensity X μ
+    q : ProposalDensity X μ
 
-noncomputable def MetropolisHastings.acceptance_probability
+noncomputable def MetropolisHastings.α
     {X : Type*} [MeasurableSpace X] {μ : Measure X}
     (MH : MetropolisHastings X μ) (x x' : X) :=
-  min 1 (((MH.target.density x') * (MH.proposal.density x x')) /
-  (MH.target.density x) * (MH.proposal.density x' x))
+  min 1 (
+    (MH.p.density x' * MH.q.density x x') /
+    (MH.p.density x * MH.q.density x' x)
+  )
+
+noncomputable def MetropolisHastings.acc_prob
+    {X : Type*} [MeasurableSpace X] {μ : Measure X}
+    (MH : MetropolisHastings X μ) (x : X) : ENNReal :=
+  ∫⁻ x', MH.α x x' * MH.q.density x' x ∂μ
+
+noncomputable def MetropolisHastings.kernel
+    {X : Type*} [MeasurableSpace X] {μ : Measure X}
+    (MH : MetropolisHastings X μ) (x : X) (A : Set X) : ENNReal :=
+  (∫⁻ x' in A, MH.α x x' * MH.q.density x' x ∂μ)
+    + (1 - MH.acc_prob x) * Measure.dirac x A
+
+
+theorem MetropolisHastings.acc_symmetry (MH : MetropolisHastings X μ)
+    (hp : ∀ x, MH.p.density x ≠ ⊤) (hq : ∀ x x', MH.q.density x' x ≠ ⊤) :
+    ∀ x x' : X, MH.p.density x * MH.q.density x' x * MH.α x x' =
+    MH.p.density x' * MH.q.density x x' * MH.α x' x := by
+    intro x x'
+    unfold MetropolisHastings.α
+    by_cases h1 :
+      MH.p.density x * MH.q.density x' x = 0
+    · rw[h1, zero_mul, ENNReal.zero_div]
+      simp
+    · rw [mul_min, mul_one, ← mul_div_assoc]
+      rw [mul_comm
+  (MH.p.density x * MH.q.density x' x)
+  (MH.p.density x' * MH.q.density x x')]
+      rw [ENNReal.mul_div_cancel_right]
+      by_cases h2 :
+        MH.p.density x' * MH.q.density x x' = 0
+      · rw[h2, zero_mul]
+        simp
+      · nth_rw 1 [← mul_one (MH.p.density x' * MH.q.density x x')]
+        have hbtop : MH.p.density x' * MH.q.density x x' ≠ ⊤ := by
+          exact ENNReal.mul_ne_top (hp x') (hq x' x)
+        nth_rw 1 [← ENNReal.mul_div_cancel_right
+        (a := MH.p.density x * MH.q.density x' x) h2 hbtop]
+        rw[mul_comm, mul_div_assoc, ← mul_min, min_comm]
+      · exact h1
+      · exact ENNReal.mul_ne_top (hp x) (hq x x')
