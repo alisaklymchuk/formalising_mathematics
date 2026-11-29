@@ -30,14 +30,6 @@ noncomputable def TargetDensity.π
     (PD : TargetDensity X μ) : Measure X :=
   μ.withDensity PD.density
 
-
-#print MeasureTheory.IsProbabilityMeasure
-#check withDensity_apply
-#check mul_div_cancel_left
-#check ENNReal.mul_div_cancel_right
-
-#find ?a ≠ 0 → ?a * ?b / ?a = ?b
-
 -- now we prove that π is a probability measure
 theorem TargetDensity.π_prob_measure (PD : TargetDensity X μ) :
   IsProbabilityMeasure (PD.π) := by
@@ -105,3 +97,13 @@ theorem MetropolisHastings.acc_symmetry (MH : MetropolisHastings X μ)
         rw[mul_comm, mul_div_assoc, ← mul_min, min_comm]
       · exact h1
       · exact ENNReal.mul_ne_top (hp x) (hq x x')
+
+theorem tonelli {α β : Type*}
+    [MeasurableSpace α] [MeasurableSpace β]
+    {μ : Measure α} {ν : Measure β} [SFinite μ] [SFinite ν]
+    (f : α × β → ENNReal) (hf : AEMeasurable f (μ.prod ν)) :
+    ∫⁻ x, ∫⁻ y, f (x, y) ∂ν ∂μ =
+    ∫⁻ y, ∫⁻ x, f (x, y) ∂μ ∂ν := by
+  rw [← lintegral_prod, ← lintegral_prod_symm]
+  · exact hf
+  · exact hf
