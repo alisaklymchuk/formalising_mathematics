@@ -69,6 +69,10 @@ noncomputable def MetropolisHastings.kernel
   (∫⁻ x' in A, MH.α x x' * MH.q.density x' x ∂μ)
     + (1 - MH.acc_prob x) * Measure.dirac x A
 
+noncomputable def MetropolisHastings.acc_f
+    {X : Type*} [MeasurableSpace X] {μ : Measure X}
+    (MH : MetropolisHastings X μ) (x x' : X) : ENNReal :=
+  MH.p.density x * MH.α x x' * MH.q.density x' x
 
 theorem MetropolisHastings.acc_symmetry (MH : MetropolisHastings X μ)
     (hp : ∀ x, MH.p.density x ≠ ⊤) (hq : ∀ x x', MH.q.density x' x ≠ ⊤) :
@@ -107,3 +111,20 @@ theorem tonelli {α β : Type*}
   rw [← lintegral_prod, ← lintegral_prod_symm]
   · exact hf
   · exact hf
+
+theorem MetropolisHastings.p_measurable_prod (MH : MetropolisHastings X μ) :
+    Measurable (fun z : X × X => MH.p.density z.1) := by
+  exact MH.p.measurable_density.comp measurable_fst
+
+theorem MetropolisHastings.q_measurable_prod (MH : MetropolisHastings X μ) :
+    Measurable (fun z : X × X => MH.q.density z.2 z.1) := by
+    exact MH.q.measurable_density.comp measurable_swap
+
+theorem MetropolisHastings.α_measurable_prod (MH : MetropolisHastings X μ) :
+    Measurable (fun z : X × X => MH.α z.1 z.2) := by
+
+theorem MetropolisHastings.acc_f_measurable
+    (MH : MetropolisHastings X μ) :
+    Measurable (fun z : X × X => MH.acc_f z.1 z.2) := by
+
+#print Measurable
