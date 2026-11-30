@@ -120,11 +120,27 @@ theorem MetropolisHastings.q_measurable_prod (MH : MetropolisHastings X μ) :
     Measurable (fun z : X × X => MH.q.density z.2 z.1) := by
     exact MH.q.measurable_density.comp measurable_swap
 
-theorem MetropolisHastings.α_measurable_prod (MH : MetropolisHastings X μ) :
+theorem MetropolisHastings.α_measurable_prod
+    (MH : MetropolisHastings X μ) :
     Measurable (fun z : X × X => MH.α z.1 z.2) := by
+  simp only [MetropolisHastings.α]
+  have hp : Measurable MH.p.density := MH.p.measurable_density
+  have hq : Measurable (Function.uncurry MH.q.density) :=
+    MH.q.measurable_density
+  fun_prop
 
 theorem MetropolisHastings.acc_f_measurable
     (MH : MetropolisHastings X μ) :
     Measurable (fun z : X × X => MH.acc_f z.1 z.2) := by
+  unfold MetropolisHastings.acc_f
+  have hp : Measurable (fun z : X × X => MH.p.density z.1) :=
+    MH.p.measurable_density.comp measurable_fst
+  have hα := MH.α_measurable_prod
+  have hq := MH.q_measurable_prod
+  exact (hp.mul hα).mul hq
 
-#print Measurable
+theorem MetropolisHastings.accepted_flow_symmetry
+    (MH : MetropolisHastings X μ) [SFinite μ]
+    (A B : Set X) (hA : MeasurableSet A) (hB : MeasurableSet B) :
+    ∫⁻ x in A, (∫⁻ x' in B, MH.α x x' * MH.q.density x' x ∂μ) ∂MH.p.π
+    = ∫⁻ x' in B, (∫⁻ x in A, MH.α x' x * MH.q.density x x' ∂μ) ∂MH.p.π := by
