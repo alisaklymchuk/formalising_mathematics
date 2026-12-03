@@ -23,6 +23,7 @@ structure TargetDensity (X : Type*) [MeasurableSpace X]
   density : X → ENNReal
   measurable_density : Measurable density
   integral_eq_one : ∫⁻ (x : X) in Set.univ, density x ∂μ = 1
+  density_ne_top : ∀ x, density x ≠ ⊤
 
 -- define probability measure π := ∫ density dμ
 noncomputable def TargetDensity.π
@@ -43,7 +44,8 @@ structure ProposalDensity (X : Type*) [MeasurableSpace X]
     (μ : Measure X) where
   density : X → X → ENNReal
   measurable_density : Measurable (Function.uncurry density)
-  integral_eq_one : ∀ x, ∫⁻ x', density x x' ∂μ = 1
+  integral_eq_one : ∀ x, ∫⁻ x', density x' x ∂μ = 1
+  density_ne_top : ∀ x x', density x x' ≠ ⊤
 
 structure MetropolisHastings (X : Type*) [MeasurableSpace X]
     (μ : Measure X) where
@@ -74,33 +76,34 @@ noncomputable def MetropolisHastings.acc_f
     (MH : MetropolisHastings X μ) (x x' : X) : ENNReal :=
   MH.p.density x * MH.α x x' * MH.q.density x' x
 
-theorem MetropolisHastings.acc_symmetry (MH : MetropolisHastings X μ)
-    (hp : ∀ x, MH.p.density x ≠ ⊤) (hq : ∀ x x', MH.q.density x' x ≠ ⊤) :
+theorem MetropolisHastings.acc_symmetry (MH : MetropolisHastings X μ) :
     ∀ x x' : X, MH.p.density x * MH.q.density x' x * MH.α x x' =
     MH.p.density x' * MH.q.density x x' * MH.α x' x := by
     intro x x'
     unfold MetropolisHastings.α
     by_cases h1 :
       MH.p.density x * MH.q.density x' x = 0
-    · rw[h1, zero_mul, ENNReal.zero_div]
+    · rw [h1, zero_mul, ENNReal.zero_div]
       simp
     · rw [mul_min, mul_one, ← mul_div_assoc]
       rw [mul_comm
-  (MH.p.density x * MH.q.density x' x)
-  (MH.p.density x' * MH.q.density x x')]
+        (MH.p.density x * MH.q.density x' x)
+        (MH.p.density x' * MH.q.density x x')]
       rw [ENNReal.mul_div_cancel_right]
       by_cases h2 :
         MH.p.density x' * MH.q.density x x' = 0
-      · rw[h2, zero_mul]
+      · rw [h2, zero_mul]
         simp
       · nth_rw 1 [← mul_one (MH.p.density x' * MH.q.density x x')]
         have hbtop : MH.p.density x' * MH.q.density x x' ≠ ⊤ := by
-          exact ENNReal.mul_ne_top (hp x') (hq x' x)
+          exact ENNReal.mul_ne_top (MH.p.density_ne_top x')
+            (MH.q.density_ne_top x x')
         nth_rw 1 [← ENNReal.mul_div_cancel_right
-        (a := MH.p.density x * MH.q.density x' x) h2 hbtop]
-        rw[mul_comm, mul_div_assoc, ← mul_min, min_comm]
+          (a := MH.p.density x * MH.q.density x' x) h2 hbtop]
+        rw [mul_comm, mul_div_assoc, ← mul_min, min_comm]
       · exact h1
-      · exact ENNReal.mul_ne_top (hp x) (hq x x')
+      · exact ENNReal.mul_ne_top (MH.p.density_ne_top x)
+          (MH.q.density_ne_top x' x)
 
 theorem tonelli {α β : Type*}
     [MeasurableSpace α] [MeasurableSpace β]
@@ -139,8 +142,46 @@ theorem MetropolisHastings.acc_f_measurable
   have hq := MH.q_measurable_prod
   exact (hp.mul hα).mul hq
 
+-- π(dx) = p*(x) λ(dx)
+theorem MetropolisHastings.lintegral_π_eq
+    (MH : MetropolisHastings X μ) [SFinite μ]
+    (S T : Set X) (hS : MeasurableSet S) :
+    ∫⁻ x in S, (∫⁻ x' in T, MH.α x x' * MH.q.density x' x ∂μ) ∂MH.p.π
+    = ∫⁻ x in S, ∫⁻ x' in T,
+        MH.p.density x * MH.α x x' * MH.q.density x' x ∂μ ∂μ := by
+  let F : X → ENNReal :=
+    fun x => ∫⁻ x', MH.α x x' * MH.q.density x' x ∂μ.restrict T
+  have hInt : Measurable F := by
+    apply Measurable.lintegral_prod_right
+    exact MH.α_measurable_prod.mul MH.q_measurable_prod
+  unfold TargetDensity.π
+  rw [restrict_withDensity hS,
+    lintegral_withDensity_eq_lintegral_mul (μ.restrict S)
+      MH.p.measurable_density hInt]
+  apply lintegral_congr
+  intro x
+  simp only [Pi.mul_apply, F, mul_assoc]
+  rw [← lintegral_const_mul']
+  exact MH.p.density_ne_top x
+
+
 theorem MetropolisHastings.accepted_flow_symmetry
     (MH : MetropolisHastings X μ) [SFinite μ]
     (A B : Set X) (hA : MeasurableSet A) (hB : MeasurableSet B) :
     ∫⁻ x in A, (∫⁻ x' in B, MH.α x x' * MH.q.density x' x ∂μ) ∂MH.p.π
     = ∫⁻ x' in B, (∫⁻ x in A, MH.α x' x * MH.q.density x x' ∂μ) ∂MH.p.π := by
+  -- π(dx) = p*(x) λ(dx) on both sides
+  rw [MetropolisHastings.lintegral_π_eq X μ MH A B hA,
+    MetropolisHastings.lintegral_π_eq X μ MH B A hB]
+  -- swap the order of integration on the left (Tonelli)
+    -- swap the order of integration on the left (Tonelli)
+  rw [lintegral_lintegral_swap]
+  · -- pointwise detailed balance
+    apply lintegral_congr
+    intro x'
+    apply lintegral_congr
+    intro x
+    rw [mul_right_comm,
+      MetropolisHastings.acc_symmetry X μ MH x x',
+      mul_right_comm]
+  · exact MH.acc_f_measurable.aemeasurable
