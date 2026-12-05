@@ -37,9 +37,9 @@ probability measure.
 open MeasureTheory
 open ProbabilityTheory
 
-variable (X : Type*)
+variable {X : Type*}
 variable [MeasurableSpace X]
-variable (μ : Measure X)
+variable {μ : Measure X}
 
 
 -- this probability density is our target distribution p*
@@ -121,6 +121,7 @@ theorem MetropolisHastings.kernel_apply
   unfold MetropolisHastings.kernel
   rw [Measure.add_apply, Measure.smul_apply, withDensity_apply _ hA, smul_eq_mul]
 
+
 -- acc_f = p∗(x)q(x′ | x)α(x, x′)
 noncomputable def MetropolisHastings.acc_f
     {X : Type*} [MeasurableSpace X] {μ : Measure X}
@@ -157,25 +158,25 @@ theorem MetropolisHastings.acc_symmetry (MH : MetropolisHastings X μ) :
       · exact ENNReal.mul_ne_top (MH.target.density_ne_top x)
           (MH.proposal.density_ne_top x' x)
 
--- proposal q defined on a product space X × X is measurable
-theorem MetropolisHastings.q_measurable_prod (MH : MetropolisHastings X μ) :
-    Measurable (fun z : X × X => MH.proposal.density z.2 z.1) := by
-    exact MH.proposal.measurable_density.comp measurable_swap
 
--- acceptance probobility defiend on a product spae is measurable
+theorem MetropolisHastings.q_measurable_prod (MH : MetropolisHastings X μ) :
+    Measurable (Function.uncurry (flip MH.proposal.density)) := by
+  exact MH.proposal.measurable_density.comp measurable_swap
+
+-- acceptance probability is jointly measurable
 theorem MetropolisHastings.α_measurable_prod
     (MH : MetropolisHastings X μ) :
-    Measurable (fun z : X × X => MH.α z.1 z.2) := by
-  simp only [MetropolisHastings.α]
+    Measurable (Function.uncurry MH.α) := by
+  unfold MetropolisHastings.α Function.uncurry
   have hp : Measurable MH.target.density := MH.target.measurable_density
   have hq : Measurable (Function.uncurry MH.proposal.density) :=
     MH.proposal.measurable_density
   fun_prop
 
--- acc_f defined on a product space is measurable
+-- acc_f is jointly measurable
 theorem MetropolisHastings.acc_f_measurable
     (MH : MetropolisHastings X μ) :
-    Measurable (fun z : X × X => MH.acc_f z.1 z.2) := by
+    Measurable (Function.uncurry MH.acc_f) := by
   unfold MetropolisHastings.acc_f
   exact
     ((MH.target.measurable_density.comp measurable_fst).mul
@@ -200,7 +201,7 @@ theorem MetropolisHastings.lintegral_π_eq
   rw [restrict_withDensity hS,
     lintegral_withDensity_eq_lintegral_mul (μ.restrict S)
       MH.target.measurable_density
-      (MetropolisHastings.acc_int_measurable X μ MH T)]
+      (MetropolisHastings.acc_int_measurable MH T)]
   apply lintegral_congr
   intro x
   simp only [Pi.mul_apply, mul_assoc]
@@ -214,15 +215,15 @@ theorem MetropolisHastings.accepted_flow_symmetry
     (A B : Set X) (hA : MeasurableSet A) (hB : MeasurableSet B) :
     ∫⁻ x in A, (∫⁻ x' in B, MH.α x x' * MH.proposal x' x ∂μ) ∂MH.target.π
   = ∫⁻ x' in B, (∫⁻ x in A, MH.α x' x * MH.proposal x x' ∂μ) ∂MH.target.π := by
-  rw [MetropolisHastings.lintegral_π_eq X μ MH A B hA,
-  MetropolisHastings.lintegral_π_eq X μ MH B A hB]
+  rw [MetropolisHastings.lintegral_π_eq MH A B hA,
+  MetropolisHastings.lintegral_π_eq MH B A hB]
   rw [lintegral_lintegral_swap]
   · apply lintegral_congr
     intro x'
     apply lintegral_congr
     intro x
     rw [mul_right_comm,
-      MetropolisHastings.acc_symmetry X μ MH x x',
+      MetropolisHastings.acc_symmetry MH x x',
       mul_right_comm]
   · exact MH.acc_f_measurable.aemeasurable
 
@@ -246,20 +247,19 @@ theorem MetropolisHastings.rejected_flow_symmetry
     (A B : Set X) (hA : MeasurableSet A) (hB : MeasurableSet B) :
     ∫⁻ x in A, (1 - MH.acc_prob x) * Measure.dirac x B ∂MH.target.π
     = ∫⁻ x in B, (1 - MH.acc_prob x) * Measure.dirac x A ∂MH.target.π := by
-  rw [MetropolisHastings.rejected_flow_eq X μ MH A B hB,
-    MetropolisHastings.rejected_flow_eq X μ MH B A hA,
-    Set.inter_comm]
+  rw [MetropolisHastings.rejected_flow_eq MH A B hB,
+    MetropolisHastings.rejected_flow_eq MH B A hA, Set.inter_comm]
 
 -- MH Kernel satisfies detailed balance
 theorem MetropolisHastings.detailed_balance
     (MH : MetropolisHastings X μ) [SFinite μ]
     (A B : Set X) (hA : MeasurableSet A) (hB : MeasurableSet B) :
     ∫⁻ x in A, MH.kernel x B ∂MH.target.π = ∫⁻ x in B, MH.kernel x A ∂MH.target.π := by
-  simp only [MetropolisHastings.kernel_apply X μ MH _ A hA,
-    MetropolisHastings.kernel_apply X μ MH _ B hB]
-  rw [lintegral_add_left (MetropolisHastings.acc_int_measurable X μ MH B)]
-  rw [lintegral_add_left (MetropolisHastings.acc_int_measurable X μ MH A)]
-  rw [MH.accepted_flow_symmetry X μ A B hA hB, MH.rejected_flow_symmetry X μ A B hA hB]
+  simp only [MetropolisHastings.kernel_apply MH _ A hA,
+    MetropolisHastings.kernel_apply MH _ B hB]
+  rw [lintegral_add_left (MetropolisHastings.acc_int_measurable MH B)]
+  rw [lintegral_add_left (MetropolisHastings.acc_int_measurable MH A)]
+  rw [MH.accepted_flow_symmetry A B hA hB, MH.rejected_flow_symmetry A B hA hB]
 
 -- the total acceptance probability is at most 1
 theorem MetropolisHastings.acc_prob_le_one
@@ -288,39 +288,39 @@ noncomputable def MetropolisHastings.markovKernel
   measurable' := by
     apply Measure.measurable_of_measurable_coe
     intro A hA
-    simp only [MetropolisHastings.kernel_apply X μ MH _ A hA]
+    simp only [MetropolisHastings.kernel_apply MH _ A hA]
     apply Measurable.add
-    · exact MetropolisHastings.acc_prob_measurable X μ MH A
+    · exact MetropolisHastings.acc_int_measurable MH A
     · apply Measurable.mul
-      · exact (MetropolisHastings.acc_prob_measurable X μ MH).const_sub 1
+      · exact (MetropolisHastings.acc_prob_measurable MH).const_sub 1
       · simp only [Measure.dirac_apply' _ hA]
         exact measurable_one.indicator hA
 
 
 instance MetropolisHastings.isMarkovKernel
     (MH : MetropolisHastings X μ) [SFinite μ] :
-    IsMarkovKernel (MetropolisHastings.markovKernel X μ MH) := by
+    IsMarkovKernel (MetropolisHastings.markovKernel MH) := by
   constructor
   intro x
   constructor
   change MH.kernel x Set.univ = 1
-  rw [MetropolisHastings.kernel_apply X μ MH x Set.univ MeasurableSet.univ,
+  rw [MetropolisHastings.kernel_apply MH x Set.univ MeasurableSet.univ,
     setLIntegral_univ, Measure.dirac_apply_of_mem (Set.mem_univ x), mul_one]
   change MH.acc_prob x + (1 - MH.acc_prob x) = 1
   apply add_tsub_cancel_of_le
-  exact MetropolisHastings.acc_prob_le_one X μ MH x
+  exact MetropolisHastings.acc_prob_le_one MH x
 
 theorem MetropolisHastings.isReversible
     (MH : MetropolisHastings X μ) [SFinite μ] :
-    Kernel.IsReversible (MetropolisHastings.markovKernel X μ MH) MH.target.π := by
+    Kernel.IsReversible (MetropolisHastings.markovKernel MH) MH.target.π := by
   intro A B hA hB
-  exact MetropolisHastings.detailed_balance X μ MH A B hA hB
+  exact MetropolisHastings.detailed_balance MH A B hA hB
 
 -- MH Kernel leaves the target density π invariant
 theorem MetropolisHastings.invariant
     (MH : MetropolisHastings X μ) [SFinite μ] :
-    Kernel.Invariant (MetropolisHastings.markovKernel X μ MH) MH.target.π := by
+    Kernel.Invariant (MetropolisHastings.markovKernel MH) MH.target.π := by
   apply Kernel.IsReversible.invariant
-  exact MetropolisHastings.isReversible X μ MH
+  exact MetropolisHastings.isReversible MH
 
 #check Kernel
