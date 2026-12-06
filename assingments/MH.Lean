@@ -322,5 +322,3 @@ theorem MetropolisHastings.invariant
     Kernel.Invariant (MetropolisHastings.markovKernel MH) MH.target.π := by
   apply Kernel.IsReversible.invariant
   exact MetropolisHastings.isReversible MH
-
-#check Kernel
