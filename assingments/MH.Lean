@@ -107,7 +107,8 @@ noncomputable def MetropolisHastings.acc_prob
     (MH : MetropolisHastings X μ) (x : X) : ENNReal :=
   ∫⁻ x', MH.α x x' * MH.proposal x' x ∂μ
 
--- Metropolis-Hastings Kernel
+/-- Metropolis-Hastings Kernel
+K(x, dx') = α(x, x') q(x' | x) μ(dx') + (1 - a(x)) δₓ(dx') -/
 noncomputable def MetropolisHastings.kernel
     {X : Type*} [MeasurableSpace X] {μ : Measure X}
     (MH : MetropolisHastings X μ) (x : X) : Measure X :=
@@ -316,7 +317,7 @@ theorem MetropolisHastings.isReversible
   intro A B hA hB
   exact MetropolisHastings.detailed_balance MH A B hA hB
 
--- MH Kernel leaves the target density π invariant
+/-- MH Kernel leaves the target density π invariant -/
 theorem MetropolisHastings.invariant
     (MH : MetropolisHastings X μ) [SFinite μ] :
     Kernel.Invariant (MetropolisHastings.markovKernel MH) MH.target.π := by
